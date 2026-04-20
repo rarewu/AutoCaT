@@ -1,0 +1,176 @@
+classDiagram
+direction LR
+
+namespace Bootstrap {
+  class Program {
+    +Main()
+  }
+  class AppCompositionRoot {
+    +Configure()
+  }
+  class AppServicesProvider {
+    +Configure(services)
+    +Current
+  }
+}
+
+namespace Services {
+  class IAppServices {
+    <<interface>>
+  }
+  class ServiceManager {
+    +CanfdManager
+    +ProtocolManager
+    +DataCoordinator
+    +DataCaptureService
+    +Repository
+  }
+}
+
+namespace Communication {
+  class ICommunicator {
+    <<interface>>
+    +Connect()
+    +Disconnect()
+    +SendFrame()
+    +DataReceived
+  }
+  class CanFDCommunicator
+  class MockCanCommunicator
+}
+
+namespace Protocol {
+  class IProtocol {
+    <<interface>>
+    +CanParseFrame()
+    +ParseFrame()
+    +BuildCommand()
+  }
+  class Protocol5150
+  class Protocol330AB1H
+  class ProtocolRegistry
+  class ProtocolManager
+  class ProtocolData
+}
+
+namespace Mapping {
+  class IProtocolDataMapper {
+    <<interface>>
+    +TryMapRealtimeData()
+    +TryMapStatusData()
+  }
+  class ProtocolDataMapperRegistry
+  class ProtocolBusinessMapper
+  class Protocol5150DataMapper
+  class Protocol330AB1HDataMapper
+  class IMURealtimeDataFactory
+  class IMUStatusInfoFactory
+}
+
+namespace DataFlow {
+  class DataCaptureService
+  class DataFlowCoordinator
+  class SaveController
+  class ShardedPositionWriterPool
+  class PositionBufferedWriter
+  class TxtDataFileWriter
+  class IMUDataRepository
+}
+
+namespace UI {
+  class FormMain
+  class FormCan
+  class FormCommand
+  class FormLauncher
+  class RealtimeUiPresenter
+  class RealtimeUiModelMapper
+  class CanSessionBinder
+  class CaptureSessionController
+}
+
+namespace TopArea {
+  class TopAreaLayoutController
+  class TopAreaDataHub
+  class TopAreaRealtimeAggregator
+  class TopAreaLocalConfigStore
+  class BuiltInWidgetRegistry
+  class ITopAreaWidget {
+    <<interface>>
+  }
+  class ITopAreaBusinessContextSource {
+    <<interface>>
+  }
+  class IPowerRealtimeSource {
+    <<interface>>
+  }
+}
+
+note for Program "作用：WinForms 启动入口，初始化所有依赖后运行主窗体"
+note for AppCompositionRoot "作用：组合根，集中注册协议与 Mapper"
+note for ServiceManager "作用：应用级服务容器（当前仍是全局单例）"
+note for ProtocolManager "作用：按设备协议解析帧并构建命令"
+note for ProtocolBusinessMapper "作用：协议数据 -> 业务/UI 模型"
+note for DataFlowCoordinator "作用：接收通信帧，协调解析、缓存、保存、UI推送"
+note for RealtimeUiPresenter "作用：统一 DataGridView/ImuGrid 实时刷新逻辑"
+note for TopAreaLayoutController "作用：顶部区域配置加载、渲染、定时刷新"
+note for TopAreaRealtimeAggregator "作用：聚合电源/转台/采集倒计时等动态上下文"
+
+Program --> AppCompositionRoot : 启动时调用\nConfigure()
+Program --> ServiceManager : 获取应用服务实例
+Program --> AppServicesProvider : 配置全局服务访问入口
+IAppServices <|.. ServiceManager : 实现服务抽象
+AppServicesProvider --> IAppServices : 暴露Current
+AppCompositionRoot --> ProtocolRegistry : 注册协议实现
+AppCompositionRoot --> ProtocolDataMapperRegistry : 注册业务映射器
+
+ServiceManager --> ICommunicator : 持有通信管理器
+ServiceManager --> ProtocolManager : 持有协议管理器
+ServiceManager --> DataFlowCoordinator : 持有数据流协调器
+ServiceManager --> DataCaptureService : 持有采集服务
+ServiceManager --> IMUDataRepository : 持有数据仓储
+
+ICommunicator <|.. CanFDCommunicator : 真实硬件通信实现
+ICommunicator <|.. MockCanCommunicator : 仿真通信实现
+
+IProtocol <|.. Protocol5150 : 5150 协议解析
+IProtocol <|.. Protocol330AB1H : 330AB1H 协议解析
+ProtocolRegistry --> IProtocol : 管理协议注册表
+ProtocolManager --> IProtocol : 按设备协议选择并调用
+ProtocolManager --> ProtocolData : 输出统一解析结果
+
+IProtocolDataMapper <|.. Protocol5150DataMapper : 5150 业务映射
+IProtocolDataMapper <|.. Protocol330AB1HDataMapper : 330AB1H 业务映射
+ProtocolDataMapperRegistry --> IProtocolDataMapper : 管理映射器注册表
+ProtocolBusinessMapper --> IProtocolDataMapper : 按协议名分发调用
+ProtocolBusinessMapper --> IMURealtimeDataFactory : 统一构建实时模型
+ProtocolBusinessMapper --> IMUStatusInfoFactory : 统一构建状态模型
+
+DataCaptureService --> DataFlowCoordinator : 控制开始/停止采集
+DataFlowCoordinator --> ICommunicator : 订阅 DataReceived
+DataFlowCoordinator --> ProtocolManager : 调用协议解析
+DataFlowCoordinator --> ProtocolBusinessMapper : 生成业务UI模型
+DataFlowCoordinator --> IMUDataRepository : 仓储读写
+DataFlowCoordinator --> SaveController : 采集状态控制
+DataFlowCoordinator --> ShardedPositionWriterPool : 高吞吐分片写入
+ShardedPositionWriterPool --> PositionBufferedWriter : 每分片批量缓冲
+PositionBufferedWriter --> TxtDataFileWriter : 最终落盘写TXT
+
+FormMain --> IAppServices : 读取核心服务
+FormMain --> RealtimeUiPresenter : 委托实时UI刷新
+FormMain --> CanSessionBinder : 管理事件订阅/解绑
+FormMain --> CaptureSessionController : 管理采集会话与倒计时
+FormMain --> FormLauncher : 统一管理子窗体
+FormCan --> IAppServices : 获取通信/协议能力
+FormCommand --> IAppServices : 获取命令发送能力
+FormLauncher --> FormCan : 创建/复用
+FormLauncher --> FormCommand : 创建/复用
+RealtimeUiPresenter --> RealtimeUiModelMapper : 数据到UI状态映射
+
+FormMain --> TopAreaLayoutController : 控制顶部区域布局与刷新
+FormMain --> TopAreaDataHub : 组装 WidgetContext
+FormMain --> TopAreaRealtimeAggregator : 获取实时快照
+FormMain --> ITopAreaBusinessContextSource : 获取业务静态上下文
+TopAreaLayoutController --> TopAreaLocalConfigStore : 加载/保存配置
+TopAreaLayoutController --> BuiltInWidgetRegistry : 渲染目标控件
+BuiltInWidgetRegistry --> ITopAreaWidget : 调用具体Widget实现
+TopAreaRealtimeAggregator --> IPowerRealtimeSource : 获取电源实时信息

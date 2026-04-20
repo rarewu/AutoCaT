@@ -1,0 +1,181 @@
+%% AutoCaT 系统类图（Mermaid）
+%% 在 VS Code（Mermaid 插件）、GitHub、https://mermaid.live 中打开本文件即可渲染。
+%% 若需导出 SVG：安装 Node 后执行 npx @mermaid-js/mermaid-cli -i autocat-class-diagram.mmd -o autocat-class-diagram.svg
+
+classDiagram
+    direction TB
+
+    namespace AutoCaT_Presentation {
+        class Program
+        class FormMain
+        class FormLauncher
+        class FormCan
+        class FormSerial
+        class FormCommand
+        class FormProcessConfig
+        class FormImuGrid
+        class FormImuGridSerial
+        class FormPower
+        class FormTurntable
+    }
+
+    namespace AutoCaT_App {
+        class IAppServices {
+            <<interface>>
+            +CanfdManager
+            +TransportRegistry
+            +DataCoordinator
+            +ProtocolManager
+            +Repository
+            +DataCaptureService
+        }
+        class AppServicesProvider {
+            <<static>>
+            +Current
+            +Configure()
+        }
+    }
+
+    namespace AutoCaT_Communications {
+        class ICommunicator {
+            <<interface>>
+        }
+        class CanFDCommunicator
+        class MockCanCommunicator
+        class TransportRegistry
+        class ITransportChannel {
+            <<interface>>
+        }
+        class CanTransportChannelAdapter
+        class SerialTransportChannelStub
+    }
+
+    namespace AutoCaT_DataFlow {
+        class DataFlowCoordinator
+        class DataCaptureService
+        class CanSessionBinder
+        class CaptureSessionController
+        class ProtocolBusinessMapper
+        class SaveController
+    }
+
+    namespace AutoCaT_Protocols {
+        class ProtocolManager
+        class IProtocol {
+            <<interface>>
+        }
+    }
+
+    namespace AutoCaT_Process {
+        class ProcessExecutionOrchestrator
+        class ProcessSelectionConfig
+        class IProcessSelectionConfigProvider {
+            <<interface>>
+        }
+        class IProcess {
+            <<interface>>
+        }
+        class ProcessBase
+        class GenericConfiguredProcess
+        class ITurntableActionAdapter {
+            <<interface>>
+        }
+        class TurntableAdapterRegistry
+    }
+
+    namespace AutoCaT_UI_Realtime {
+        class RealtimeUiPresenter
+        class RealtimeUiModelMapper
+    }
+
+    namespace AutoCaT_UI_TopArea {
+        class TopAreaLayoutController
+        class TopAreaDataHub
+        class TopAreaRealtimeAggregator
+        class BuiltInWidgetRegistry
+        class ITopAreaWidget {
+            <<interface>>
+        }
+    }
+
+    namespace AutoCaT_Commands {
+        class ICommandDispatcher {
+            <<interface>>
+        }
+        class CommandDispatcher
+    }
+
+    namespace AutoCaT_Models {
+        class ImuStatus
+        class ImuGridControl
+        class IMURealtimeData
+        class IMUStatusInfo
+        class IMUDataRepository
+    }
+
+    namespace AutoCaT_Power {
+        class IPowerControlService {
+            <<interface>>
+        }
+    }
+
+    Program ..> AppServicesProvider : Configure
+    FormMain --> IAppServices
+    FormMain --> FormLauncher
+    FormMain --> RealtimeUiPresenter
+    FormMain --> TopAreaLayoutController
+    FormMain --> ProcessExecutionOrchestrator
+    FormMain --> ImuGridControl
+    RealtimeUiPresenter --> ImuStatus
+    RealtimeUiPresenter --> RealtimeUiModelMapper
+
+    FormLauncher --> FormCan
+    FormLauncher --> FormSerial
+    FormLauncher --> FormCommand
+    FormLauncher --> FormProcessConfig
+    FormLauncher --> FormPower
+    FormLauncher --> FormTurntable
+
+    IAppServices *-- DataFlowCoordinator : owns
+    IAppServices *-- TransportRegistry
+    IAppServices *-- ProtocolManager
+    IAppServices *-- IMUDataRepository : Repository
+    IAppServices *-- DataCaptureService
+    IAppServices --> ICommunicator
+
+    ICommunicator <|.. CanFDCommunicator
+    ICommunicator <|.. MockCanCommunicator
+    CanTransportChannelAdapter --> ICommunicator
+    ITransportChannel <|.. CanTransportChannelAdapter
+    ITransportChannel <|.. SerialTransportChannelStub
+    TransportRegistry o-- ITransportChannel : registers
+
+    DataFlowCoordinator --> ICommunicator
+    DataFlowCoordinator --> ProtocolManager
+    DataFlowCoordinator --> ProtocolBusinessMapper
+    DataFlowCoordinator --> SaveController
+    CanSessionBinder --> DataFlowCoordinator : binds events
+    CaptureSessionController --> DataCaptureService
+
+    ProtocolManager ..> IProtocol
+
+    ProcessExecutionOrchestrator ..> IProcess
+    IProcess <|.. ProcessBase
+    ProcessBase <|.. GenericConfiguredProcess
+    FormProcessConfig ..> IProcessSelectionConfigProvider
+    FormProcessConfig ..> ProcessSelectionConfig
+    ProcessExecutionOrchestrator ..> ProcessSelectionConfig
+    TurntableAdapterRegistry ..> ITurntableActionAdapter
+
+    TopAreaLayoutController --> BuiltInWidgetRegistry
+    TopAreaLayoutController --> TopAreaDataHub
+    TopAreaRealtimeAggregator ..> ProcessExecutionOrchestrator : snapshot
+    BuiltInWidgetRegistry ..> ITopAreaWidget
+
+    FormCommand ..> ICommandDispatcher
+    ICommandDispatcher <|.. CommandDispatcher
+
+    FormPower ..> IPowerControlService
+
+    DataFlowCoordinator ..> IMURealtimeData : UiDataReady
+    DataFlowCoordinator ..> IMUStatusInfo : UiStatusReady
